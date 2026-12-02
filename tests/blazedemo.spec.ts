@@ -1,28 +1,29 @@
-import { test, expect } from '@playwright/test';
+import { test } from '@playwright/test';
+import { BlazeDemoPage } from '../pages/BlazeDemoPage';
 
-test('books a flight from Boston to London', async ({ page }) => {
-  await page.goto('https://blazedemo.com/');
+test('Book a flight from Boston to London', async ({ page }) => {
+  const blazeDemo = new BlazeDemoPage(page);
 
-  await page.locator('select[name="fromPort"]').selectOption('Boston');
-  await page.locator('select[name="toPort"]').selectOption('London');
-  await page.getByRole('button', { name: 'Find Flights' }).click();
+  await blazeDemo.goto();
+  await blazeDemo.searchFlights('Boston', 'London');
+  await blazeDemo.chooseFirstFlight();
 
-  await page.getByRole('button', { name: 'Choose This Flight' }).first().click();
+  await blazeDemo.completePurchase({
+    name: 'Mohan Reddy',
+    address: '123 High Street',
+    city: 'Basingstoke',
+    state: 'Hampshire',
+    zipCode: 'RG21 1AA',
+    cardNumber: '4111111111111111',
+    nameOnCard: 'Mohan Reddy',
+  });
 
-  await page.locator('input[name="inputName"]').fill('Test Passenger');
-  await page.locator('input[name="address"]').fill('123 Test Street');
-  await page.locator('input[name="city"]').fill('Test City');
-  await page.locator('input[name="state"]').fill('Test State');
-  await page.locator('input[name="zipCode"]').fill('12345');
-  await page.locator('select[name="cardType"]').selectOption('Visa');
-  await page.locator('input[name="creditCardNumber"]').fill('4111111111111111');
-  await page.locator('input[name="creditCardMonth"]').fill('12');
-  await page.locator('input[name="creditCardYear"]').fill('2030');
-  await page.locator('input[name="nameOnCard"]').fill('Test Passenger');
+  // Trigger a real Playwright assertion failure when running in 'fail' mode
+  const expectedMessage =
+    process.env.FORCE_FAIL === 'true'
+      ? 'Intentional Failure: Wrong Confirmation Heading'
+      : 'Thank you for your purchase today!';
 
-  await page.getByRole('button', { name: 'Purchase Flight' }).click();
-
-  await expect(
-    page.getByRole('heading', { name: 'Thank you for your purchase today!' }),
-  ).toBeVisible();
+  await blazeDemo.verifyPurchaseConfirmation(expectedMessage);
 });
+
