@@ -1,6 +1,7 @@
 name: Playwright Tests
 on:
-    workflow_dispatch:
+  workflow_dispatch:
+
 jobs:
   test:
     timeout-minutes: 60
@@ -10,15 +11,24 @@ jobs:
     - uses: actions/setup-node@v4
       with:
         node-version: lts/*
+
+    - name: Set report name with Run ID and Timestamp
+      run: |
+        TIMESTAMP=$(date -u +"%Y-%m-%d_%H-%M-%S")
+        echo "REPORT_FOLDER=playwright-report-run-${{ github.run_id }}-${TIMESTAMP}" >> $GITHUB_ENV
+
     - name: Install dependencies
       run: npm ci
+
     - name: Install Playwright Browsers
       run: npx playwright install --with-deps
+
     - name: Run Playwright tests
       run: npx playwright test
+
     - uses: actions/upload-artifact@v4
       if: ${{ !cancelled() }}
       with:
-        name: playwright-report
-        path: playwright-report/
+        name: ${{ env.REPORT_FOLDER }}
+        path: ${{ env.REPORT_FOLDER }}/
         retention-days: 30
