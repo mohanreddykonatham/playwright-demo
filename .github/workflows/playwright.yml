@@ -1,9 +1,9 @@
-name: Playwright Multi-Stage Pipeline
+name: Playwright Parallel OS & Browser Matrix
 on:
   workflow_dispatch:
     inputs:
       outcome:
-        description: 'Choose pipeline outcome (pass = all stages green, fail = Stage 2 fails & blocks Stage 3)'
+        description: 'Choose pipeline outcome (pass = green ticks, fail = red cross + screenshots)'
         required: true
         default: 'pass'
         type: choice
@@ -12,61 +12,45 @@ on:
           - fail
 
 jobs:
-  # STAGE 1: Build & Smoke Tests
-  stage-1-smoke-tests:
-    name: Stage 1 - Smoke Tests
-    runs-on: ubuntu-latest
+  playwright-matrix:
+    name: ${{ matrix.os }} | ${{ matrix.project }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            project: chromium
+          - os: ubuntu-latest
+            project: firefox
+          - os: ubuntu-latest
+            project: webkit
+          - os: windows-latest
+            project: Microsoft Edge
+
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: lts/*
 
-      - name: Set report folder name
+      - name: Set parameterized report name
+        shell: bash
         run: |
           TIMESTAMP=$(date -u +"%Y-%m-%d_%H-%M-%S")
-          echo "REPORT_FOLDER=smoke-report-run-${{ github.run_id }}-${TIMESTAMP}" >> $GITHUB_ENV
+          SAFE_PROJECT=$(echo "${{ matrix.project }}" | tr ' ' '-')
+          echo "REPORT_FOLDER=report-${{ matrix.os }}-${SAFE_PROJECT}-run-${{ github.run_id }}-${TIMESTAMP}" >> $GITHUB_ENV
 
-      - name: Install dependencies & Chromium
-        run: |
-          npm ci
-          npx playwright install --with-deps chromium
+      - name: Install dependencies
+        run: npm ci
 
-      - name: Run Smoke Tests
-        run: npx playwright test tests/example.spec.ts --project=chromium
+      - name: Install Playwright Browsers
+        run: npx playwright install --with-deps
 
-      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
-        with:
-          name: ${{ env.REPORT_FOLDER }}
-          path: ${{ env.REPORT_FOLDER }}/
-          retention-days: 30
-
-  # STAGE 2: Full E2E Regression (Depends on Stage 1)
-  stage-2-e2e-regression:
-    name: Stage 2 - E2E Regression
-    needs: stage-1-smoke-tests
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: lts/*
-
-      - name: Set report folder name
-        run: |
-          TIMESTAMP=$(date -u +"%Y-%m-%d_%H-%M-%S")
-          echo "REPORT_FOLDER=e2e-report-run-${{ github.run_id }}-${TIMESTAMP}" >> $GITHUB_ENV
-
-      - name: Install dependencies & Browsers
-        run: |
-          npm ci
-          npx playwright install --with-deps
-
-      - name: Run BlazeDemo E2E Tests
+      - name: Run BlazeDemo E2E tests on ${{ matrix.project }}
         env:
           FORCE_FAIL: ${{ github.event.inputs.outcome == 'fail' }}
-        run: npx playwright test tests/blazedemo.spec.ts
+        run: npx playwright test tests/blazedemo.spec.ts --project="${{ matrix.project }}"
 
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
@@ -74,12 +58,3 @@ jobs:
           name: ${{ env.REPORT_FOLDER }}
           path: ${{ env.REPORT_FOLDER }}/
           retention-days: 30
-
-  # STAGE 3: Release Gate (Only runs if Stage 2 passes)
-  stage-3-release-gate:
-    name: Stage 3 - Release Gate
-    needs: stage-2-e2e-regression
-    runs-on: ubuntu-latest
-    steps:
-      - name: Approve Deployment
-        run: echo "✅ All Playwright stages passed! Ready for release."
