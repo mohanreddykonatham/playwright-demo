@@ -1,0 +1,5 @@
+[
+  { "query": "Dune", "expectedTitle": "Dune" },
+  { "query": "The Hobbit", "expectedTitle": "Hobbit" },
+  { "query": "Atomic Habits", "expectedTitle": "Atomic Habits" }
+]

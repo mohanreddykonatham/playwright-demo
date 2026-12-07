@@ -1,0 +1,37 @@
+name: Waterstones Single-Runner Test
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  waterstones-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+
+      - name: Set parameterized report name
+        shell: bash
+        run: |
+          TIMESTAMP=$(date -u +"%Y-%m-%d_%H-%M-%S")
+          echo "REPORT_FOLDER=waterstones-run-${{ github.run_id }}-${TIMESTAMP}" >> $GITHUB_ENV
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium only
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Waterstones tests sequentially
+        run: npx playwright test tests/waterstones.spec.ts --project=chromium --workers=1
+
+      - name: Upload Playwright Report
+        uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: ${{ env.REPORT_FOLDER }}
+          path: playwright-report/

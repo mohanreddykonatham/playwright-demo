@@ -13,23 +13,25 @@ import { defineConfig, devices } from '@playwright/test';
  */
 export default defineConfig({
   testDir: './tests',
-  /* Run tests in files in parallel */
-  fullyParallel: true,
+  /* Run tests sequentially, never in parallel */
+  fullyParallel: false,
   /* Fail the build on CI if you accidentally left test.only in the source code. */
   forbidOnly: !!process.env.CI,
-  /* Retry on CI only */
-  retries: process.env.CI ? 2 : 0,
-  /* Opt out of parallel tests on CI. */
-  workers: process.env.CI ? 1 : undefined,
-  /* Reporter to use. See https://playwright.dev/docs/test-reporters */
+  /* Do not retry on CI so we don't hammer the shopping site */
+  retries: 0,
+  /* Force 1 single worker both locally and on CI */
+  workers: 1,
+  /* Increase timeout to 60s to handle your 5-second pauses */
+  timeout: 60000,
+  /* Keep your custom REPORT_FOLDER output */
   reporter: [['html', { outputFolder: process.env.REPORT_FOLDER || 'playwright-report' }]],
-  /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
+  /* Shared settings for all the projects below. */
   use: {
-    /* Collect trace when retrying the failed test. See https://playwright.dev */
+    /* Collect trace when retrying the failed test. */
     trace: 'on-first-retry',
 
-    /* Capture screenshot and video only when a test fails */
-    screenshot: 'only-on-failure',
+    /* Take screenshots on every step so you can verify GitHub runner isn't blocked by WAF */
+    screenshot: 'on',
     video: 'retain-on-failure',
   },
 
