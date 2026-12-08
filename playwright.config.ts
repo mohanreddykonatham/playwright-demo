@@ -26,13 +26,20 @@ export default defineConfig({
   /* Keep your custom REPORT_FOLDER output */
   reporter: [['html', { outputFolder: process.env.REPORT_FOLDER || 'playwright-report' }]],
   /* Shared settings for all the projects below. */
-  use: {
-    /* Collect trace when retrying the failed test. */
-    trace: 'on-first-retry',
-
-    /* Take screenshots on every step so you can verify GitHub runner isn't blocked by WAF */
+   use: {
+    viewport: { width: 1920, height: 1080 },
     screenshot: 'on',
-        video: (process.env.VIDEO_MODE as 'on' | 'off' | 'retain-on-failure') || 'retain-on-failure',
+    trace: (process.env.TRACE_MODE as 'on' | 'off' | 'retain-on-failure') || 'on-first-retry',
+    video:
+      process.env.VIDEO_MODE === 'off'
+        ? 'off'
+        : {
+            mode: (process.env.VIDEO_MODE as 'on' | 'retain-on-failure') || 'retain-on-failure',
+            size: { width: 1920, height: 1080 },
+          },
+    launchOptions: {
+      slowMo: Number(process.env.SLOW_MO || 0),
+    },
   },
 
   /* Configure projects for major browsers */
