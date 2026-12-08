@@ -14,7 +14,10 @@ export class HotelChocolatPage extends BasePage {
   }
 
   async gotoHome() {
-    // 1. Auto-dismiss the "Accept Cookies" banner whenever it appears
+    // 1. Block SalesManago popup scripts from loading if possible
+    await this.page.route('**/*salesmanago*/**', (route) => route.abort());
+
+    // 2. Auto-dismiss the "Accept Cookies" banner whenever it appears
     await this.page.addLocatorHandler(
       this.page.getByRole('button', { name: 'Accept Cookies' }),
       async (btn) => {
@@ -22,14 +25,12 @@ export class HotelChocolatPage extends BasePage {
       }
     );
 
-    // 2. Auto-close ANY SalesManago popup ("10% OFF", "FORGOTTEN SOMETHING?", etc.) by clicking its top-right X
+    // 3. Auto-remove ANY SalesManago popup (<smc-overlay-outer>) from the DOM so it is immediately hidden on any screen size
     const smcOverlay = this.page.locator('smc-overlay-outer').first();
     await this.page.addLocatorHandler(smcOverlay, async () => {
-      const box = await smcOverlay.boundingBox();
-      if (box) {
-        await this.page.mouse.click(box.x + box.width - 18, box.y + 18);
-      }
-      await this.page.waitForTimeout(500);
+      await this.page.evaluate(() => {
+        document.querySelectorAll('[id^="smc-v5-overlay"], smc-overlay-outer, smc-bg').forEach((el) => el.remove());
+      });
     });
 
     const response = await this.page.goto('https://hotelchocolat.com');
@@ -62,11 +63,10 @@ export class HotelChocolatPage extends BasePage {
 
   async openBagAndVerifySummary() {
     await this.viewBagBtn.click();
-    // Hotel Chocolat opens a slide-out Shopping Bag drawer on the right side of the page
     await expect(this.page.getByText(/Shopping Bag \(\d+ Item/i)).toBeVisible({ timeout: 15000 });
-    // Soft assertions verify price & checkout link inside the drawer without clicking checkout
     await expect.soft(this.page.locator('body')).toContainText(/£\d+\.\d{2}/);
-      }
+  }
+
   async verifyNoSearchResults(invalidTerm: string) {
     await this.searchProduct(invalidTerm);
     const tileCount = await this.page.locator('[data-testid^="sf-product-tile-"]').count();
