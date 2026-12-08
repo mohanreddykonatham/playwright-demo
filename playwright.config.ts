@@ -22,7 +22,7 @@ export default defineConfig({
   /* Force 1 single worker both locally and on CI */
   workers: 1,
   /* Increase timeout to 60s to handle your 5-second pauses */
-  timeout: 60000,
+  timeout: 120000,
   /* Keep your custom REPORT_FOLDER output */
   reporter: [['html', { outputFolder: process.env.REPORT_FOLDER || 'playwright-report' }]],
   /* Shared settings for all the projects below. */
@@ -32,7 +32,7 @@ export default defineConfig({
 
     /* Take screenshots on every step so you can verify GitHub runner isn't blocked by WAF */
     screenshot: 'on',
-    video: 'retain-on-failure',
+        video: (process.env.VIDEO_MODE as 'on' | 'off' | 'retain-on-failure') || 'retain-on-failure',
   },
 
   /* Configure projects for major browsers */

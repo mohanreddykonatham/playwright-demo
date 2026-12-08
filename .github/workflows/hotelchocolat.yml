@@ -1,0 +1,60 @@
+name: Hotel Chocolat Single-Runner Demo
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      record_video:
+        description: 'Record video of test execution for demo?'
+        required: true
+        default: 'on'
+        type: choice
+        options:
+          - 'on'
+          - 'retain-on-failure'
+          - 'off'
+      include_fail_demo:
+        description: 'Include intentional failure test to demo fail reporting?'
+        required: true
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
+
+jobs:
+  hotelchocolat-demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+
+      - name: Set parameterized report name
+        shell: bash
+        run: |
+          TIMESTAMP=$(date -u +"%Y-%m-%d_%H-%M-%S")
+          echo "REPORT_FOLDER=hotelchocolat-demo-${{ github.run_id }}-${TIMESTAMP}" >> $GITHUB_ENV
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium only
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Hotel Chocolat Suite (1 Runner, 1 Worker)
+        env:
+          VIDEO_MODE: ${{ github.event.inputs.record_video || 'on' }}
+          INCLUDE_FAIL_DEMO: ${{ github.event.inputs.include_fail_demo || 'false' }}
+        run: npx playwright test tests/hotelchocolat.spec.ts --project=chromium --workers=1
+
+      - name: Upload Playwright Report & Videos
+        uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: ${{ env.REPORT_FOLDER }}
+          path: |
+            ${{ env.REPORT_FOLDER }}/
+            test-results/
