@@ -13,9 +13,13 @@ export class HotelChocolatPage extends BasePage {
     this.viewBagBtn = page.getByRole('button', { name: /View your Bag with \d+ item/i });
   }
 
-  async gotoHome() {
-    await this.page.route('**/*salesmanago*/**', (route) => route.abort());
+    async gotoHome() {
+    // 1. Block both SalesManago & Intent marketing popup scripts from loading
+    await this.page.route('**/*{salesmanago,intentclient}*/**', (route) =>
+      route.abort()
+    );
 
+    // 2. Auto-dismiss the "Accept Cookies" banner whenever it appears
     await this.page.addLocatorHandler(
       this.page.getByRole('button', { name: 'Accept Cookies' }),
       async (btn) => {
@@ -23,10 +27,15 @@ export class HotelChocolatPage extends BasePage {
       }
     );
 
-    const smcOverlay = this.page.locator('smc-overlay-outer').first();
-    await this.page.addLocatorHandler(smcOverlay, async () => {
+    // 3. Auto-remove ANY SalesManago (<smc-overlay-outer>) or Intent ([class*="intent-"]) overlay from DOM
+    const promoOverlay = this.page
+      .locator('smc-overlay-outer, [class*="intent-"][class*="backdrop"]')
+      .first();
+    await this.page.addLocatorHandler(promoOverlay, async () => {
       await this.page.evaluate(() => {
-        document.querySelectorAll('[id^="smc-v5-overlay"], smc-overlay-outer, smc-bg').forEach((el) => el.remove());
+        document
+          .querySelectorAll('[id^="smc-v5-overlay"], smc-overlay-outer, smc-bg, [class*="intent-"]')
+          .forEach((el) => el.remove());
       });
     });
 
@@ -34,6 +43,7 @@ export class HotelChocolatPage extends BasePage {
     console.log(`Hotel Chocolat Homepage HTTP Status: ${response?.status()}`);
     await expect(this.page).toHaveTitle(/Hotel Chocolat/i);
   }
+
 
   async searchProduct(term: string) {
     await this.searchInput.fill(term);
