@@ -89,7 +89,7 @@ export class HotelChocolatPage extends BasePage {
     });
   }
 
-   async reduceQuantityByOne() {
+     async reduceQuantityByOne() {
     const beforeCount = await this.getBagCount();
     // Target the enabled "-" button (the item with quantity >= 2 that we just increased)
     const minusBtn = this.page
@@ -103,7 +103,6 @@ export class HotelChocolatPage extends BasePage {
       timeout: 15000,
     });
   }
-
 
   async deleteFirstItemFromBag() {
     const beforeCount = await this.getBagCount();
