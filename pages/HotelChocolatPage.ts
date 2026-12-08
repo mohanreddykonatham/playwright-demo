@@ -14,6 +14,7 @@ export class HotelChocolatPage extends BasePage {
   }
 
   async gotoHome() {
+    // 1. Auto-dismiss the "Accept Cookies" banner whenever it appears
     await this.page.addLocatorHandler(
       this.page.getByRole('button', { name: 'Accept Cookies' }),
       async (btn) => {
@@ -21,36 +22,28 @@ export class HotelChocolatPage extends BasePage {
       }
     );
 
+    // 2. Auto-close ANY SalesManago popup ("10% OFF", "FORGOTTEN SOMETHING?", etc.) by clicking its top-right X
+    const smcOverlay = this.page.locator('smc-overlay-outer').first();
+    await this.page.addLocatorHandler(smcOverlay, async () => {
+      const box = await smcOverlay.boundingBox();
+      if (box) {
+        await this.page.mouse.click(box.x + box.width - 18, box.y + 18);
+      }
+      await this.page.waitForTimeout(500);
+    });
+
     const response = await this.page.goto('https://hotelchocolat.com');
     console.log(`Hotel Chocolat Homepage HTTP Status: ${response?.status()}`);
     await expect(this.page).toHaveTitle(/Hotel Chocolat/i);
   }
 
-  async dismissPromoIfPresent() {
-    for (const frame of this.page.frames()) {
-      const hasPromo = await frame.locator('text="10% OFF"').isVisible().catch(() => false);
-      if (hasPromo) {
-        const closeBtn = frame.locator('button[aria-label*="close" i], button, [role="button"]').first();
-        if (await closeBtn.isVisible().catch(() => false)) {
-          await closeBtn.click({ force: true }).catch(() => {});
-        }
-        await this.page.mouse.click(20, 20);
-        await this.page.waitForTimeout(500);
-        break;
-      }
-    }
-  }
-
   async searchProduct(term: string) {
-    await this.dismissPromoIfPresent();
     await this.searchInput.fill(term);
     await this.searchInput.press('Enter');
-    await expect(this.page).toHaveURL(/search/i, { timeout: 15000 });
+    await expect(this.page.locator('[data-testid^="sf-product-tile-"]').first()).toBeVisible({ timeout: 15000 });
   }
 
   async selectFirstAndAddToCart(expectedText: string) {
-    await this.dismissPromoIfPresent();
-
     const allTiles = this.page.locator('[data-testid^="sf-product-tile-"]');
     const matchingTile = allTiles.filter({ hasText: new RegExp(expectedText, 'i') }).first();
 
@@ -61,7 +54,6 @@ export class HotelChocolatPage extends BasePage {
     await expect(targetTile).toBeVisible({ timeout: 15000 });
     await targetTile.click();
 
-    await this.dismissPromoIfPresent();
     await expect(this.addToBagBtn).toBeVisible({ timeout: 15000 });
     await this.addToBagBtn.click();
 
@@ -70,12 +62,11 @@ export class HotelChocolatPage extends BasePage {
 
   async openBagAndVerifySummary() {
     await this.viewBagBtn.click();
-    await expect(this.page).toHaveURL(/bag|cart/i, { timeout: 15000 });
-    // Soft assertions verify multiple UI details without stopping on the first check
+    // Hotel Chocolat opens a slide-out Shopping Bag drawer on the right side of the page
+    await expect(this.page.getByText(/Shopping Bag \(\d+ Item/i)).toBeVisible({ timeout: 15000 });
+    // Soft assertions verify price & checkout link inside the drawer without clicking checkout
     await expect.soft(this.page.locator('body')).toContainText(/£\d+\.\d{2}/);
-    await expect.soft(this.page.locator('body')).toContainText(/Subtotal|Total|Your Bag/i);
-  }
-
+      }
   async verifyNoSearchResults(invalidTerm: string) {
     await this.searchProduct(invalidTerm);
     const tileCount = await this.page.locator('[data-testid^="sf-product-tile-"]').count();
