@@ -1,0 +1,86 @@
+name: Hotel Chocolat Job-Dependency Pipeline
+
+on:
+  workflow_dispatch:
+    inputs:
+      record_video:
+        description: 'Record video of test execution?'
+        required: true
+        default: 'on'
+        type: choice
+        options:
+          - 'on'
+          - 'retain-on-failure'
+          - 'off'
+
+jobs:
+  job1-homepage:
+    name: Job 1 - Homepage Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Run Job 1 (Homepage)
+        env:
+          VIDEO_MODE: ${{ github.event.inputs.record_video || 'on' }}
+        run: npx playwright test tests/job1-homepage.spec.ts --project=chromium --workers=1
+
+  job2-search:
+    name: Job 2 - Homepage + Search
+    needs: job1-homepage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Run Job 2 (Homepage + Search)
+        env:
+          VIDEO_MODE: ${{ github.event.inputs.record_video || 'on' }}
+        run: npx playwright test tests/job2-search.spec.ts --project=chromium --workers=1
+
+  job3-basket:
+    name: Job 3 - Homepage + Search + Basket
+    needs: job2-search
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Run Job 3 (Homepage + Search + Basket)
+        env:
+          VIDEO_MODE: ${{ github.event.inputs.record_video || 'on' }}
+        run: npx playwright test tests/job3-basket.spec.ts --project=chromium --workers=1
+
+  job4-csv-basket-mutations:
+    name: Job 4 - CSV Multi-Add, +1, -1 & Delete
+    needs: job3-basket
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Run Job 4 (CSV Multi-Item & Basket Mutations)
+        env:
+          VIDEO_MODE: ${{ github.event.inputs.record_video || 'on' }}
+        run: npx playwright test tests/job4-csv-basket-mutations.spec.ts --project=chromium --workers=1
+      - name: Upload Final Report & Videos
+        uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: job4-csv-basket-report-${{ github.run_id }}
+          path: |
+            playwright-report/
+            test-results/

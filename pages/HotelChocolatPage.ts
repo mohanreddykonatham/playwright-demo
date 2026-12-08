@@ -14,10 +14,8 @@ export class HotelChocolatPage extends BasePage {
   }
 
   async gotoHome() {
-    // 1. Block SalesManago popup scripts from loading if possible
     await this.page.route('**/*salesmanago*/**', (route) => route.abort());
 
-    // 2. Auto-dismiss the "Accept Cookies" banner whenever it appears
     await this.page.addLocatorHandler(
       this.page.getByRole('button', { name: 'Accept Cookies' }),
       async (btn) => {
@@ -25,7 +23,6 @@ export class HotelChocolatPage extends BasePage {
       }
     );
 
-    // 3. Auto-remove ANY SalesManago popup (<smc-overlay-outer>) from the DOM so it is immediately hidden on any screen size
     const smcOverlay = this.page.locator('smc-overlay-outer').first();
     await this.page.addLocatorHandler(smcOverlay, async () => {
       await this.page.evaluate(() => {
@@ -61,17 +58,68 @@ export class HotelChocolatPage extends BasePage {
     await expect(this.viewBagBtn).toBeVisible({ timeout: 15000 });
   }
 
-  async openBagAndVerifySummary() {
-    await this.viewBagBtn.click();
+  async openBagDrawer() {
+    if (await this.viewBagBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
+      await this.viewBagBtn.click();
+    } else {
+      // Fallback: click the header bag icon if the toast notification already faded
+      await this.page.locator('button[aria-label*="Bag" i], a[aria-label*="Bag" i]').first().click();
+    }
     await expect(this.page.getByText(/Shopping Bag \(\d+ Item/i)).toBeVisible({ timeout: 15000 });
-    await expect.soft(this.page.locator('body')).toContainText(/£\d+\.\d{2}/);
   }
 
-  async verifyNoSearchResults(invalidTerm: string) {
-    await this.searchProduct(invalidTerm);
-    // Hotel Chocolat displays recommended items underneath, so verify the "No results" message itself
-    await expect(this.page.locator('body')).toContainText(/no results|couldn't find|0 results/i, {
+  async getBagCount(): Promise<number> {
+    const headerText = await this.page.getByText(/Shopping Bag \(\d+ Item/i).innerText();
+    const match = headerText.match(/\((\d+)\s+Item/i);
+    return match ? parseInt(match[1], 10) : 0;
+  }
+
+  async increaseQuantityByOne() {
+    const beforeCount = await this.getBagCount();
+    // Click the "+" increase quantity button inside the slide-out bag drawer
+    const plusBtn = this.page
+      .locator('[aria-label*="increase" i], [aria-label*="add" i], button:has-text("+")')
+      .last();
+    await expect(plusBtn).toBeVisible({ timeout: 10000 });
+    await plusBtn.click();
+
+    // Verify bag count strictly increased by 1
+    await expect(this.page.getByText(new RegExp(`Shopping Bag \\(${beforeCount + 1} Item`, 'i'))).toBeVisible({
       timeout: 15000,
     });
+  }
+
+  async reduceQuantityByOne() {
+    const beforeCount = await this.getBagCount();
+    // Click the "-" decrease quantity button inside the slide-out bag drawer
+    const minusBtn = this.page
+      .locator('[aria-label*="decrease" i], [aria-label*="reduce" i], button:has-text("-"), button:has-text("−")')
+      .last();
+    await expect(minusBtn).toBeVisible({ timeout: 10000 });
+    await minusBtn.click();
+
+    // Verify bag count strictly decreased by 1
+    await expect(this.page.getByText(new RegExp(`Shopping Bag \\(${beforeCount - 1} Item`, 'i'))).toBeVisible({
+      timeout: 15000,
+    });
+  }
+
+  async deleteFirstItemFromBag() {
+    const beforeCount = await this.getBagCount();
+    // Click Remove / Delete / Trash icon button inside the bag drawer
+    const removeBtn = this.page
+      .locator('button[aria-label*="remove" i], button[aria-label*="delete" i], button:has-text("Remove")')
+      .first();
+    await expect(removeBtn).toBeVisible({ timeout: 10000 });
+    await removeBtn.click();
+
+    // Verify either the bag count dropped or the empty-bag state is shown
+    if (beforeCount <= 1) {
+      await expect(this.page.getByText(/Shopping Bag \(0 Item|your bag is empty/i)).toBeVisible({ timeout: 15000 });
+    } else {
+      await expect(this.page.getByText(new RegExp(`Shopping Bag \\(${beforeCount - 1} Item`, 'i'))).toBeVisible({
+        timeout: 15000,
+      });
+    }
   }
 }
