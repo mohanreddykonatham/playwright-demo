@@ -69,7 +69,9 @@ export class HotelChocolatPage extends BasePage {
 
   async verifyNoSearchResults(invalidTerm: string) {
     await this.searchProduct(invalidTerm);
-    const tileCount = await this.page.locator('[data-testid^="sf-product-tile-"]').count();
-    expect(tileCount).toBe(0);
+    // Hotel Chocolat displays recommended items underneath, so verify the "No results" message itself
+    await expect(this.page.locator('body')).toContainText(/no results|couldn't find|0 results/i, {
+      timeout: 15000,
+    });
   }
 }

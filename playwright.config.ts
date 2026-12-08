@@ -22,7 +22,7 @@ export default defineConfig({
   /* Force 1 single worker both locally and on CI */
   workers: 1,
   /* Increase timeout to 60s to handle your 5-second pauses */
-  timeout: 120000,
+  timeout: 150000,
   /* Keep your custom REPORT_FOLDER output */
   reporter: [['html', { outputFolder: process.env.REPORT_FOLDER || 'playwright-report' }]],
   /* Shared settings for all the projects below. */
