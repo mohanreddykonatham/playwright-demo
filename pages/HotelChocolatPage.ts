@@ -89,12 +89,12 @@ export class HotelChocolatPage extends BasePage {
     });
   }
 
-  async reduceQuantityByOne() {
+   async reduceQuantityByOne() {
     const beforeCount = await this.getBagCount();
-    // Click the "-" decrease quantity button inside the slide-out bag drawer
+    // Target the enabled "-" button (the item with quantity >= 2 that we just increased)
     const minusBtn = this.page
-      .locator('[aria-label*="decrease" i], [aria-label*="reduce" i], button:has-text("-"), button:has-text("−")')
-      .last();
+      .locator('button[aria-label*="Decrease quantity" i]:not([disabled])')
+      .first();
     await expect(minusBtn).toBeVisible({ timeout: 10000 });
     await minusBtn.click();
 
@@ -103,6 +103,7 @@ export class HotelChocolatPage extends BasePage {
       timeout: 15000,
     });
   }
+
 
   async deleteFirstItemFromBag() {
     const beforeCount = await this.getBagCount();
