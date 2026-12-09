@@ -139,7 +139,7 @@ jobs:
 
   job5-publish-confluence:
     name: Job 5 - Publish Report & Attachments to Confluence
-    needs: [job1-homepage, job2-search, job3-basket, job4-csv-basket-mutations]
+        needs: [job1-homepage, job2-search, job3-basket, job4-csv-basket-mutations]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
