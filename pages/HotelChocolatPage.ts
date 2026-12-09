@@ -89,10 +89,37 @@ export class HotelChocolatPage extends BasePage {
     await expect(this.page.getByText(/Checkout/i).first()).toBeVisible({ timeout: 15000 });
   }
 
+    async openBagDrawer() {
+    // Try clicking the toast button first
+    const clickedToast = await this.viewBagBtn
+      .click({ timeout: 3000 })
+      .then(() => true)
+      .catch(() => false);
+
+    if (!clickedToast) {
+      await this.page.goto('https://hotelchocolat.com');
+    }
+
+    // If the slide-out drawer didn't open the bag items (e.g. toast faded mid-click), go straight to /uk/bag
+    const hasQtyButton = await this.page
+      .locator('button[aria-label*="Increase quantity" i]')
+      .first()
+      .isVisible({ timeout: 5000 })
+      .catch(() => false);
+
+    if (!hasQtyButton) {
+      await this.page.goto('https://hotelchocolat.com');
+    }
+
+    await expect(this.page.locator('button[aria-label*="Increase quantity" i]').first()).toBeVisible({
+      timeout: 15000,
+    });
+  }
+
   async getBagCount(): Promise<number> {
-    // 1. Check the header bag button aria-label (e.g., "Bag with 3 items")
+    // Read the total item count directly from the header bag icon or "(X Item(s))" text
     const bagLabel = await this.page
-      .locator('header [aria-label*="Bag" i], [role="dialog"] >> text=/\\(\\d+\\s*Item/i')
+      .locator('header [aria-label*="Bag" i]')
       .first()
       .getAttribute('aria-label')
       .catch(() => null);
@@ -102,7 +129,6 @@ export class HotelChocolatPage extends BasePage {
       if (match) return parseInt(match[1], 10);
     }
 
-    // 2. Fallback: read any "(X Item(s))" text visible on the page or drawer
     const itemText = await this.page
       .getByText(/\(\d+\s*Item/i)
       .first()
@@ -114,10 +140,7 @@ export class HotelChocolatPage extends BasePage {
 
   async increaseQuantityByOne() {
     const beforeCount = await this.getBagCount();
-    const bagDrawer = this.page.locator('[role="dialog"]').first();
-    const plusBtn = bagDrawer
-      .locator('button[aria-label*="increase" i], button:has-text("+")')
-      .last();
+    const plusBtn = this.page.locator('button[aria-label*="Increase quantity" i]').last();
     await expect(plusBtn).toBeVisible({ timeout: 10000 });
     await plusBtn.click();
     await expect.poll(async () => await this.getBagCount(), { timeout: 15000 }).toBe(beforeCount + 1);
@@ -125,10 +148,7 @@ export class HotelChocolatPage extends BasePage {
 
   async reduceQuantityByOne() {
     const beforeCount = await this.getBagCount();
-    const bagDrawer = this.page.locator('[role="dialog"]').first();
-    const minusBtn = bagDrawer
-      .locator('button[aria-label*="decrease" i]:not([disabled]), button:has-text("-"):not([disabled]), button:has-text("−"):not([disabled])')
-      .first();
+    const minusBtn = this.page.locator('button[aria-label*="Decrease quantity" i]:not([disabled])').first();
     await expect(minusBtn).toBeVisible({ timeout: 10000 });
     await minusBtn.click();
     await expect.poll(async () => await this.getBagCount(), { timeout: 15000 }).toBe(beforeCount - 1);
@@ -136,13 +156,13 @@ export class HotelChocolatPage extends BasePage {
 
   async deleteFirstItemFromBag() {
     const beforeCount = await this.getBagCount();
-    const bagDrawer = this.page.locator('[role="dialog"]').first();
-    const removeBtn = bagDrawer
-      .locator('button[aria-label*="remove" i], button[aria-label*="delete" i], button:has-text("Remove")')
+    const removeBtn = this.page
+      .locator('button[aria-label*="Remove" i], button[aria-label*="Delete" i], button:has-text("Remove")')
       .first();
     await expect(removeBtn).toBeVisible({ timeout: 10000 });
     await removeBtn.click();
     await expect.poll(async () => await this.getBagCount(), { timeout: 15000 }).toBeLessThan(beforeCount);
   }
+
 
 }
