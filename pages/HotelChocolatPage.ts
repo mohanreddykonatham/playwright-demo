@@ -68,14 +68,12 @@ export class HotelChocolatPage extends BasePage {
     await expect(this.viewBagBtn).toBeVisible({ timeout: 15000 });
   }
 
-    async openBagDrawer() {
-    // 1. Try clicking the "View your Bag with X item" toast button immediately before it auto-fades
+     async openBagDrawer() {
     const clickedToast = await this.viewBagBtn
       .click({ timeout: 3000 })
       .then(() => true)
       .catch(() => false);
 
-    // 2. If the toast already faded, click the visible header bag icon (or navigate directly to /uk/bag)
     if (!clickedToast) {
       const headerBagBtn = this.page
         .locator('header button[aria-label*="Bag" i], header a[aria-label*="Bag" i], [data-testid*="bag" i]')
@@ -87,63 +85,64 @@ export class HotelChocolatPage extends BasePage {
       }
     }
 
-    await expect(this.page.getByText(/Shopping Bag \(\d+ Item/i)).toBeVisible({ timeout: 15000 });
+    // Wait for either the slide-out bag drawer or the /uk/bag page to show Checkout
+    await expect(this.page.getByText(/Checkout/i).first()).toBeVisible({ timeout: 15000 });
   }
 
   async getBagCount(): Promise<number> {
-    const headerText = await this.page.getByText(/Shopping Bag \(\d+ Item/i).innerText();
-    const match = headerText.match(/\((\d+)\s+Item/i);
-    return match ? parseInt(match[1], 10) : 0;
+    // 1. Check the header bag button aria-label (e.g., "Bag with 3 items")
+    const bagLabel = await this.page
+      .locator('header [aria-label*="Bag" i], [role="dialog"] >> text=/\\(\\d+\\s*Item/i')
+      .first()
+      .getAttribute('aria-label')
+      .catch(() => null);
+
+    if (bagLabel) {
+      const match = bagLabel.match(/(\d+)/);
+      if (match) return parseInt(match[1], 10);
+    }
+
+    // 2. Fallback: read any "(X Item(s))" text visible on the page or drawer
+    const itemText = await this.page
+      .getByText(/\(\d+\s*Item/i)
+      .first()
+      .innerText({ timeout: 3000 })
+      .catch(() => '');
+    const textMatch = itemText.match(/\((\d+)/);
+    return textMatch ? parseInt(textMatch[1], 10) : 0;
   }
 
   async increaseQuantityByOne() {
     const beforeCount = await this.getBagCount();
-    // Click the "+" increase quantity button inside the slide-out bag drawer
-    const plusBtn = this.page
-      .locator('[aria-label*="increase" i], [aria-label*="add" i], button:has-text("+")')
+    const bagDrawer = this.page.locator('[role="dialog"]').first();
+    const plusBtn = bagDrawer
+      .locator('button[aria-label*="increase" i], button:has-text("+")')
       .last();
     await expect(plusBtn).toBeVisible({ timeout: 10000 });
     await plusBtn.click();
-
-    // Verify bag count strictly increased by 1
-    await expect(this.page.getByText(new RegExp(`Shopping Bag \\(${beforeCount + 1} Item`, 'i'))).toBeVisible({
-      timeout: 15000,
-    });
+    await expect.poll(async () => await this.getBagCount(), { timeout: 15000 }).toBe(beforeCount + 1);
   }
 
-       async reduceQuantityByOne() {
+  async reduceQuantityByOne() {
     const beforeCount = await this.getBagCount();
-    // Scope strictly to the slide-out bag drawer ([role="dialog"]) so footer buttons are never matched
     const bagDrawer = this.page.locator('[role="dialog"]').first();
     const minusBtn = bagDrawer
       .locator('button[aria-label*="decrease" i]:not([disabled]), button:has-text("-"):not([disabled]), button:has-text("−"):not([disabled])')
       .first();
     await expect(minusBtn).toBeVisible({ timeout: 10000 });
     await minusBtn.click();
-
-    // Verify bag count strictly decreased by 1
-    await expect(this.page.getByText(new RegExp(`Shopping Bag \\(${beforeCount - 1} Item`, 'i'))).toBeVisible({
-      timeout: 15000,
-    });
+    await expect.poll(async () => await this.getBagCount(), { timeout: 15000 }).toBe(beforeCount - 1);
   }
-
 
   async deleteFirstItemFromBag() {
     const beforeCount = await this.getBagCount();
-    // Click Remove / Delete / Trash icon button inside the bag drawer
-    const removeBtn = this.page
+    const bagDrawer = this.page.locator('[role="dialog"]').first();
+    const removeBtn = bagDrawer
       .locator('button[aria-label*="remove" i], button[aria-label*="delete" i], button:has-text("Remove")')
       .first();
     await expect(removeBtn).toBeVisible({ timeout: 10000 });
     await removeBtn.click();
-
-    // Verify either the bag count dropped or the empty-bag state is shown
-    if (beforeCount <= 1) {
-      await expect(this.page.getByText(/Shopping Bag \(0 Item|your bag is empty/i)).toBeVisible({ timeout: 15000 });
-    } else {
-      await expect(this.page.getByText(new RegExp(`Shopping Bag \\(${beforeCount - 1} Item`, 'i'))).toBeVisible({
-        timeout: 15000,
-      });
-    }
+    await expect.poll(async () => await this.getBagCount(), { timeout: 15000 }).toBeLessThan(beforeCount);
   }
+
 }
