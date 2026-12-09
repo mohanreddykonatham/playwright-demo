@@ -68,13 +68,25 @@ export class HotelChocolatPage extends BasePage {
     await expect(this.viewBagBtn).toBeVisible({ timeout: 15000 });
   }
 
-  async openBagDrawer() {
-    if (await this.viewBagBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
-      await this.viewBagBtn.click();
-    } else {
-      // Fallback: click the header bag icon if the toast notification already faded
-      await this.page.locator('button[aria-label*="Bag" i], a[aria-label*="Bag" i]').first().click();
+    async openBagDrawer() {
+    // 1. Try clicking the "View your Bag with X item" toast button immediately before it auto-fades
+    const clickedToast = await this.viewBagBtn
+      .click({ timeout: 3000 })
+      .then(() => true)
+      .catch(() => false);
+
+    // 2. If the toast already faded, click the visible header bag icon (or navigate directly to /uk/bag)
+    if (!clickedToast) {
+      const headerBagBtn = this.page
+        .locator('header button[aria-label*="Bag" i], header a[aria-label*="Bag" i], [data-testid*="bag" i]')
+        .first();
+      if (await headerBagBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
+        await headerBagBtn.click();
+      } else {
+        await this.page.goto('https://hotelchocolat.com');
+      }
     }
+
     await expect(this.page.getByText(/Shopping Bag \(\d+ Item/i)).toBeVisible({ timeout: 15000 });
   }
 
