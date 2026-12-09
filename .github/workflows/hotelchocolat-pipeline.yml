@@ -116,7 +116,7 @@ jobs:
           SLOW_MO: ${{ github.event.inputs.slow_motion_ms || '0' }}
           FORCE_FAILURE: ${{ github.event.inputs.force_failure || 'false' }}
         run: npx playwright test tests/job4-csv-basket-mutations.spec.ts --project=chromium --workers=1
-            - name: Prepare Report & Data Files for Confluence Attachment
+      - name: Prepare Report & Data Files for Confluence Attachment
         if: ${{ !cancelled() }}
         run: |
           mkdir -p screenshots
@@ -139,7 +139,7 @@ jobs:
 
   job5-publish-confluence:
     name: Job 5 - Publish Report & Attachments to Confluence
-        needs: [job1-homepage, job2-search, job3-basket, job4-csv-basket-mutations]
+    needs: [job1-homepage, job2-search, job3-basket, job4-csv-basket-mutations]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
@@ -147,7 +147,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: lts/*
-      - name: Download Step Screenshots & Report Zip from Job 4
+      - name: Download Step Screenshots & Report Files from Job 4
         uses: actions/download-artifact@v4
         continue-on-error: true
         with:
