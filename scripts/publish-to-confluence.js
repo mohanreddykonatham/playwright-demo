@@ -1,10 +1,24 @@
-const baseUrl = (process.env.CONFLUENCE_BASE_URL || '').replace(/\/$/, '');
-const email = process.env.CONFLUENCE_EMAIL;
-const apiToken = process.env.CONFLUENCE_API_TOKEN;
-let spaceId = process.env.CONFLUENCE_SPACE_ID;
+let baseUrl = (process.env.CONFLUENCE_BASE_URL || '').trim().replace(/\/+$/, '');
+// Ensure baseUrl does not end with /wiki since we append /wiki/api/v2/...
+baseUrl = baseUrl.replace(/\/wiki$/, '');
+
+const email = (process.env.CONFLUENCE_EMAIL || '').trim();
+const apiToken = (process.env.CONFLUENCE_API_TOKEN || '').trim();
+let spaceId = (process.env.CONFLUENCE_SPACE_ID || '').trim();
 const runUrl = process.env.GITHUB_RUN_URL;
 const runNumber = process.env.GITHUB_RUN_NUMBER;
 const videoMode = process.env.VIDEO_MODE || 'on';
+
+async function safeJson(res, label) {
+  const text = await res.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error(
+      `${label} returned non-JSON (HTTP ${res.status}) from ${res.url}. Check CONFLUENCE_BASE_URL (${baseUrl}). First 200 chars: ${text.slice(0, 200)}`
+    );
+  }
+}
 
 async function publishReport() {
   if (!baseUrl || !email || !apiToken) {
@@ -12,18 +26,20 @@ async function publishReport() {
     return;
   }
 
+  console.log(`Connecting to Confluence at: ${baseUrl}`);
   const authHeader = 'Basic ' + Buffer.from(`${email}:${apiToken}`).toString('base64');
 
-  // Auto-discover Space ID if not provided
-  if (!spaceId) {
+  // Auto-discover Space ID if not provided or non-numeric
+  if (!spaceId || !/^\d+$/.test(spaceId)) {
     const spacesRes = await fetch(`${baseUrl}/wiki/api/v2/spaces?limit=5`, {
       headers: { Authorization: authHeader, Accept: 'application/json' },
     });
-    if (!spacesRes.ok) {
-      throw new Error(`Failed to fetch Confluence spaces (${spacesRes.status}): ${await spacesRes.text()}`);
+    const spacesData = await safeJson(spacesRes, 'Fetch Spaces');
+    if (!spacesRes.ok || !spacesData.results?.length) {
+      throw new Error(`Failed to fetch Confluence spaces (${spacesRes.status}): ${JSON.stringify(spacesData)}`);
     }
-    const spacesData = await spacesRes.json();
     spaceId = spacesData.results[0].id;
+    console.log(`Auto-detected Confluence Space: ${spacesData.results[0].name} (ID: ${spaceId})`);
   }
 
   const timestamp = new Date().toISOString().replace('T', ' ').substring(0, 19) + ' UTC';
@@ -66,11 +82,11 @@ async function publishReport() {
     }),
   });
 
+  const data = await safeJson(response, 'Create Page');
   if (!response.ok) {
-    throw new Error(`Confluence API failed (${response.status}): ${await response.text()}`);
+    throw new Error(`Confluence API failed (${response.status}): ${JSON.stringify(data)}`);
   }
 
-  const data = await response.json();
   console.log(`Published Confluence Page: ${baseUrl}/wiki${data._links.webui}`);
 }
 
