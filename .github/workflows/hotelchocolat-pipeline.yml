@@ -3,6 +3,19 @@ name: Hotel Chocolat Job-Dependency Pipeline
 on:
   workflow_dispatch:
     inputs:
+      force_failure:
+        description: 'Force a failure to demo Confluence failure reporting?'
+        required: true
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
+      confluence_page_id:
+        description: 'Existing Confluence Page ID to append to (leave blank to create a new page)'
+        required: false
+        default: ''
+        type: string
       record_video:
         description: 'HD Video Recording Mode'
         required: true
@@ -101,7 +114,19 @@ jobs:
           VIDEO_MODE: ${{ github.event.inputs.record_video || 'on' }}
           TRACE_MODE: ${{ github.event.inputs.record_trace || 'on' }}
           SLOW_MO: ${{ github.event.inputs.slow_motion_ms || '0' }}
+          FORCE_FAILURE: ${{ github.event.inputs.force_failure || 'false' }}
         run: npx playwright test tests/job4-csv-basket-mutations.spec.ts --project=chromium --workers=1
+      - name: Bundle HTML Report Zip for Confluence Attachment
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p screenshots
+          zip -r screenshots/playwright-html-report.zip playwright-report/
+      - name: Upload Step Screenshots & Report for Confluence
+        uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: confluence-attachments-${{ github.run_id }}
+          path: screenshots/
       - name: Upload HD Video, Trace & HTML Report
         uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
@@ -112,21 +137,33 @@ jobs:
             test-results/
 
   job5-publish-confluence:
-    name: Job 5 - Publish Report to Confluence
-    needs: job4-csv-basket-mutations
+    name: Job 5 - Publish Report & Attachments to Confluence
+    needs: [job1-homepage, job2-search, job3-basket, job4-csv-basket-mutations]
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: lts/*
-      - name: Publish Summary Page to Atlassian Confluence
+      - name: Download Step Screenshots & Report Zip from Job 4
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: confluence-attachments-${{ github.run_id }}
+          path: confluence-attachments/
+      - name: Publish Summary, Attachments & Screenshots to Confluence
         env:
           CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
           CONFLUENCE_EMAIL: ${{ secrets.CONFLUENCE_EMAIL }}
           CONFLUENCE_API_TOKEN: ${{ secrets.CONFLUENCE_API_TOKEN }}
           CONFLUENCE_SPACE_ID: ${{ secrets.CONFLUENCE_SPACE_ID }}
+          CONFLUENCE_TARGET_PAGE_ID: ${{ github.event.inputs.confluence_page_id }}
           GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
-          VIDEO_MODE: ${{ github.event.inputs.record_video || 'on' }}
+          FORCE_FAILURE: ${{ github.event.inputs.force_failure || 'false' }}
+          JOB1_RESULT: ${{ needs.job1-homepage.result }}
+          JOB2_RESULT: ${{ needs.job2-search.result }}
+          JOB3_RESULT: ${{ needs.job3-basket.result }}
+          JOB4_RESULT: ${{ needs.job4-csv-basket-mutations.result }}
         run: node scripts/publish-to-confluence.js
