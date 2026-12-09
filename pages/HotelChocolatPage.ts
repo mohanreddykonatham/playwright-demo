@@ -111,13 +111,12 @@ export class HotelChocolatPage extends BasePage {
     });
   }
 
-      async reduceQuantityByOne() {
+       async reduceQuantityByOne() {
     const beforeCount = await this.getBagCount();
-    // Match any enabled "-", "−", or decrease/reduce button inside the bag drawer across all viewports
-    const minusBtn = this.page
-      .locator(
-        'button[aria-label*="decrease" i]:not([disabled]), button[aria-label*="reduce" i]:not([disabled]), button:has-text("-"):not([disabled]), button:has-text("−"):not([disabled])'
-      )
+    // Scope strictly to the slide-out bag drawer ([role="dialog"]) so footer buttons are never matched
+    const bagDrawer = this.page.locator('[role="dialog"]').first();
+    const minusBtn = bagDrawer
+      .locator('button[aria-label*="decrease" i]:not([disabled]), button:has-text("-"):not([disabled]), button:has-text("−"):not([disabled])')
       .first();
     await expect(minusBtn).toBeVisible({ timeout: 10000 });
     await minusBtn.click();
@@ -127,6 +126,7 @@ export class HotelChocolatPage extends BasePage {
       timeout: 15000,
     });
   }
+
 
   async deleteFirstItemFromBag() {
     const beforeCount = await this.getBagCount();
