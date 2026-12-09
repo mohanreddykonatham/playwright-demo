@@ -116,11 +116,12 @@ jobs:
           SLOW_MO: ${{ github.event.inputs.slow_motion_ms || '0' }}
           FORCE_FAILURE: ${{ github.event.inputs.force_failure || 'false' }}
         run: npx playwright test tests/job4-csv-basket-mutations.spec.ts --project=chromium --workers=1
-      - name: Bundle HTML Report Zip for Confluence Attachment
+            - name: Prepare Report & Data Files for Confluence Attachment
         if: ${{ !cancelled() }}
         run: |
           mkdir -p screenshots
-          zip -r screenshots/playwright-html-report.zip playwright-report/
+          cp playwright-report/index.html screenshots/playwright-summary-report.html || true
+          cp data/search-items.csv screenshots/search-items.csv || true
       - name: Upload Step Screenshots & Report for Confluence
         uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
