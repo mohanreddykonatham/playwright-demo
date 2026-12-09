@@ -85,7 +85,7 @@ export class HotelChocolatPage extends BasePage {
     });
   }
 
-   async getBagCount(): Promise<number> {
+  async getBagCount(): Promise<number> {
     // Poll briefly (up to 5s) in case the header/bag counter is still hydrating after navigation
     for (let attempt = 0; attempt < 10; attempt++) {
       // 1. Check header bag aria-label (e.g. "Bag with 1 item")
@@ -118,16 +118,6 @@ export class HotelChocolatPage extends BasePage {
     return 0;
   }
 
-
-    const itemText = await this.page
-      .getByText(/\(\d+\s*Item/i)
-      .first()
-      .innerText({ timeout: 3000 })
-      .catch(() => '');
-    const textMatch = itemText.match(/\((\d+)/);
-    return textMatch ? parseInt(textMatch[1], 10) : 0;
-  }
-
   async increaseQuantityByOne() {
     const beforeCount = await this.getBagCount();
     const plusBtn = this.page
@@ -136,7 +126,6 @@ export class HotelChocolatPage extends BasePage {
       )
       .last();
 
-    // Ensure we are on /uk/bag if drawer isn't showing quantity controls
     if (!(await plusBtn.isVisible({ timeout: 3000 }).catch(() => false))) {
       await this.page.goto('https://hotelchocolat.com');
     }
