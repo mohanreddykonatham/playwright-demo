@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       record_video:
-        description: 'Record video of test execution?'
+        description: 'HD Video Recording Mode'
         required: true
         default: 'on'
         type: choice
@@ -12,6 +12,24 @@ on:
           - 'on'
           - 'retain-on-failure'
           - 'off'
+      record_trace:
+        description: 'Interactive Time-Travel Trace Viewer'
+        required: true
+        default: 'on'
+        type: choice
+        options:
+          - 'on'
+          - 'on-first-retry'
+          - 'off'
+      slow_motion_ms:
+        description: 'Demo Slow-Motion Speed (ms delay per action)'
+        required: true
+        default: '0'
+        type: choice
+        options:
+          - '0'
+          - '300'
+          - '600'
 
 jobs:
   job1-homepage:
@@ -27,6 +45,8 @@ jobs:
       - name: Run Job 1 (Homepage)
         env:
           VIDEO_MODE: ${{ github.event.inputs.record_video || 'on' }}
+          TRACE_MODE: ${{ github.event.inputs.record_trace || 'on' }}
+          SLOW_MO: ${{ github.event.inputs.slow_motion_ms || '0' }}
         run: npx playwright test tests/job1-homepage.spec.ts --project=chromium --workers=1
 
   job2-search:
@@ -43,6 +63,8 @@ jobs:
       - name: Run Job 2 (Homepage + Search)
         env:
           VIDEO_MODE: ${{ github.event.inputs.record_video || 'on' }}
+          TRACE_MODE: ${{ github.event.inputs.record_trace || 'on' }}
+          SLOW_MO: ${{ github.event.inputs.slow_motion_ms || '0' }}
         run: npx playwright test tests/job2-search.spec.ts --project=chromium --workers=1
 
   job3-basket:
@@ -59,6 +81,8 @@ jobs:
       - name: Run Job 3 (Homepage + Search + Basket)
         env:
           VIDEO_MODE: ${{ github.event.inputs.record_video || 'on' }}
+          TRACE_MODE: ${{ github.event.inputs.record_trace || 'on' }}
+          SLOW_MO: ${{ github.event.inputs.slow_motion_ms || '0' }}
         run: npx playwright test tests/job3-basket.spec.ts --project=chromium --workers=1
 
   job4-csv-basket-mutations:
@@ -75,12 +99,34 @@ jobs:
       - name: Run Job 4 (CSV Multi-Item & Basket Mutations)
         env:
           VIDEO_MODE: ${{ github.event.inputs.record_video || 'on' }}
+          TRACE_MODE: ${{ github.event.inputs.record_trace || 'on' }}
+          SLOW_MO: ${{ github.event.inputs.slow_motion_ms || '0' }}
         run: npx playwright test tests/job4-csv-basket-mutations.spec.ts --project=chromium --workers=1
-      - name: Upload Final Report & Videos
+      - name: Upload HD Video, Trace & HTML Report
         uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: job4-csv-basket-report-${{ github.run_id }}
+          name: job4-demo-report-and-trace-${{ github.run_id }}
           path: |
             playwright-report/
             test-results/
+
+  job5-publish-confluence:
+    name: Job 5 - Publish Report to Confluence
+    needs: job4-csv-basket-mutations
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - name: Publish Summary Page to Atlassian Confluence
+        env:
+          CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
+          CONFLUENCE_EMAIL: ${{ secrets.CONFLUENCE_EMAIL }}
+          CONFLUENCE_API_TOKEN: ${{ secrets.CONFLUENCE_API_TOKEN }}
+          CONFLUENCE_SPACE_ID: ${{ secrets.CONFLUENCE_SPACE_ID }}
+          GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+          VIDEO_MODE: ${{ github.event.inputs.record_video || 'on' }}
+        run: node scripts/publish-to-confluence.js
