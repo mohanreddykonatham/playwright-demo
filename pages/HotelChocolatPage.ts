@@ -13,7 +13,7 @@ export class HotelChocolatPage extends BasePage {
     this.viewBagBtn = page.getByRole('button', { name: /View your Bag with \d+ item/i });
   }
 
-    async gotoHome() {
+  async gotoHome() {
     // 1. Block both SalesManago & Intent marketing popup scripts from loading
     await this.page.route('**/*{salesmanago,intentclient}*/**', (route) =>
       route.abort()
@@ -44,7 +44,6 @@ export class HotelChocolatPage extends BasePage {
     await expect(this.page).toHaveTitle(/Hotel Chocolat/i);
   }
 
-
   async searchProduct(term: string) {
     await this.searchInput.fill(term);
     await this.searchInput.press('Enter');
@@ -68,56 +67,25 @@ export class HotelChocolatPage extends BasePage {
     await expect(this.viewBagBtn).toBeVisible({ timeout: 15000 });
   }
 
-     async openBagDrawer() {
+  async openBagDrawer() {
+    // 1. Try clicking the toast button immediately if still visible
     const clickedToast = await this.viewBagBtn
       .click({ timeout: 3000 })
       .then(() => true)
       .catch(() => false);
 
-    if (!clickedToast) {
-      const headerBagBtn = this.page
-        .locator('header button[aria-label*="Bag" i], header a[aria-label*="Bag" i], [data-testid*="bag" i]')
-        .first();
-      if (await headerBagBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
-        await headerBagBtn.click();
-      } else {
-        await this.page.goto('https://hotelchocolat.com');
-      }
-    }
-
-    // Wait for either the slide-out bag drawer or the /uk/bag page to show Checkout
-    await expect(this.page.getByText(/Checkout/i).first()).toBeVisible({ timeout: 15000 });
-  }
-
-    async openBagDrawer() {
-    // Try clicking the toast button first
-    const clickedToast = await this.viewBagBtn
-      .click({ timeout: 3000 })
-      .then(() => true)
-      .catch(() => false);
-
+    // 2. If the toast auto-faded, navigate directly to the UK Shopping Bag page
     if (!clickedToast) {
       await this.page.goto('https://hotelchocolat.com');
     }
 
-    // If the slide-out drawer didn't open the bag items (e.g. toast faded mid-click), go straight to /uk/bag
-    const hasQtyButton = await this.page
-      .locator('button[aria-label*="Increase quantity" i]')
-      .first()
-      .isVisible({ timeout: 5000 })
-      .catch(() => false);
-
-    if (!hasQtyButton) {
-      await this.page.goto('https://hotelchocolat.com');
-    }
-
-    await expect(this.page.locator('button[aria-label*="Increase quantity" i]').first()).toBeVisible({
+    // 3. Verify we are viewing the bag (either slide-out drawer or /uk/bag page)
+    await expect(this.page.getByText(/Shopping Bag|Your Bag|Checkout/i).first()).toBeVisible({
       timeout: 15000,
     });
   }
 
   async getBagCount(): Promise<number> {
-    // Read the total item count directly from the header bag icon or "(X Item(s))" text
     const bagLabel = await this.page
       .locator('header [aria-label*="Bag" i]')
       .first()
@@ -140,7 +108,17 @@ export class HotelChocolatPage extends BasePage {
 
   async increaseQuantityByOne() {
     const beforeCount = await this.getBagCount();
-    const plusBtn = this.page.locator('button[aria-label*="Increase quantity" i]').last();
+    const plusBtn = this.page
+      .locator(
+        'main button[aria-label*="Increase" i], [role="dialog"] button[aria-label*="Increase" i], main button:has-text("+"), [role="dialog"] button:has-text("+")'
+      )
+      .last();
+
+    // Ensure we are on /uk/bag if drawer isn't showing quantity controls
+    if (!(await plusBtn.isVisible({ timeout: 3000 }).catch(() => false))) {
+      await this.page.goto('https://hotelchocolat.com');
+    }
+
     await expect(plusBtn).toBeVisible({ timeout: 10000 });
     await plusBtn.click();
     await expect.poll(async () => await this.getBagCount(), { timeout: 15000 }).toBe(beforeCount + 1);
@@ -148,7 +126,11 @@ export class HotelChocolatPage extends BasePage {
 
   async reduceQuantityByOne() {
     const beforeCount = await this.getBagCount();
-    const minusBtn = this.page.locator('button[aria-label*="Decrease quantity" i]:not([disabled])').first();
+    const minusBtn = this.page
+      .locator(
+        'main button[aria-label*="Decrease" i]:not([disabled]), [role="dialog"] button[aria-label*="Decrease" i]:not([disabled]), main button:has-text("-"):not([disabled]), [role="dialog"] button:has-text("-"):not([disabled]), main button:has-text("−"):not([disabled]), [role="dialog"] button:has-text("−"):not([disabled])'
+      )
+      .first();
     await expect(minusBtn).toBeVisible({ timeout: 10000 });
     await minusBtn.click();
     await expect.poll(async () => await this.getBagCount(), { timeout: 15000 }).toBe(beforeCount - 1);
@@ -157,12 +139,12 @@ export class HotelChocolatPage extends BasePage {
   async deleteFirstItemFromBag() {
     const beforeCount = await this.getBagCount();
     const removeBtn = this.page
-      .locator('button[aria-label*="Remove" i], button[aria-label*="Delete" i], button:has-text("Remove")')
+      .locator(
+        'main button[aria-label*="Remove" i], [role="dialog"] button[aria-label*="Remove" i], main button:has-text("Remove"), [role="dialog"] button:has-text("Remove")'
+      )
       .first();
     await expect(removeBtn).toBeVisible({ timeout: 10000 });
     await removeBtn.click();
     await expect.poll(async () => await this.getBagCount(), { timeout: 15000 }).toBeLessThan(beforeCount);
   }
-
-
 }
