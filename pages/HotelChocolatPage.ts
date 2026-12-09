@@ -85,17 +85,39 @@ export class HotelChocolatPage extends BasePage {
     });
   }
 
-  async getBagCount(): Promise<number> {
-    const bagLabel = await this.page
-      .locator('header [aria-label*="Bag" i]')
-      .first()
-      .getAttribute('aria-label')
-      .catch(() => null);
+   async getBagCount(): Promise<number> {
+    // Poll briefly (up to 5s) in case the header/bag counter is still hydrating after navigation
+    for (let attempt = 0; attempt < 10; attempt++) {
+      // 1. Check header bag aria-label (e.g. "Bag with 1 item")
+      const bagLabel = await this.page
+        .locator('header [aria-label*="Bag" i]')
+        .first()
+        .getAttribute('aria-label')
+        .catch(() => null);
 
-    if (bagLabel) {
-      const match = bagLabel.match(/(\d+)/);
-      if (match) return parseInt(match[1], 10);
+      if (bagLabel) {
+        const match = bagLabel.match(/(\d+)/);
+        if (match && parseInt(match[1], 10) > 0) return parseInt(match[1], 10);
+      }
+
+      // 2. Check visible "(X Item(s))" or "X item(s)" text on the page
+      const itemText = await this.page
+        .getByText(/\(?\b\d+\s*Items?\b\)?/i)
+        .first()
+        .innerText({ timeout: 500 })
+        .catch(() => '');
+      const textMatch = itemText.match(/(\d+)\s*Items?/i);
+      if (textMatch && parseInt(textMatch[1], 10) > 0) return parseInt(textMatch[1], 10);
+
+      // 3. Fallback: count visible "Increase quantity" buttons (1 per line item in bag)
+      const qtyButtons = await this.page.locator('button[aria-label*="Increase" i]').count();
+      if (qtyButtons > 0) return qtyButtons;
+
+      await this.page.waitForTimeout(500);
     }
+    return 0;
+  }
+
 
     const itemText = await this.page
       .getByText(/\(\d+\s*Item/i)
