@@ -137,34 +137,16 @@ jobs:
             playwright-report/
             test-results/
 
-  job5-publish-confluence:
-    name: Job 5 - Publish Report & Attachments to Confluence
+   job5-publish-confluence:
+    name: Job 5 - Publish Report via Shared Confluence Library
     needs: [job1-homepage, job2-search, job3-basket, job4-csv-basket-mutations]
     if: ${{ !cancelled() }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: lts/*
-      - name: Download Step Screenshots & Report Files from Job 4
-        uses: actions/download-artifact@v4
-        continue-on-error: true
-        with:
-          name: confluence-attachments-${{ github.run_id }}
-          path: confluence-attachments/
-      - name: Publish Summary, Attachments & Screenshots to Confluence
-        env:
-          CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
-          CONFLUENCE_EMAIL: ${{ secrets.CONFLUENCE_EMAIL }}
-          CONFLUENCE_API_TOKEN: ${{ secrets.CONFLUENCE_API_TOKEN }}
-          CONFLUENCE_SPACE_ID: ${{ secrets.CONFLUENCE_SPACE_ID }}
-          CONFLUENCE_TARGET_PAGE_ID: ${{ github.event.inputs.confluence_page_id }}
-          GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          GITHUB_RUN_NUMBER: ${{ github.run_number }}
-          FORCE_FAILURE: ${{ github.event.inputs.force_failure || 'false' }}
-          JOB1_RESULT: ${{ needs.job1-homepage.result }}
-          JOB2_RESULT: ${{ needs.job2-search.result }}
-          JOB3_RESULT: ${{ needs.job3-basket.result }}
-          JOB4_RESULT: ${{ needs.job4-csv-basket-mutations.result }}
-        run: node scripts/publish-to-confluence.js
+    uses: mohanreddykonatham/confluence-reporter-lib/.github/workflows/reusable-publish-confluence.yml@main
+    with:
+      project_name: 'Hotel Chocolat UK'
+      artifact_name: 'confluence-attachments-${{ github.run_id }}'
+      confluence_page_id: ${{ github.event.inputs.confluence_page_id }}
+      force_failure: ${{ github.event.inputs.force_failure || 'false' }}
+      jobs_json: '[{"name":"Job 1 - Homepage Check","status":"${{ needs.job1-homepage.result }}"},{"name":"Job 2 - Homepage + Search","status":"${{ needs.job2-search.result }}"},{"name":"Job 3 - Homepage + Search + Basket","status":"${{ needs.job3-basket.result }}"},{"name":"Job 4 - CSV Multi-Add, +1, -1 & Delete","status":"${{ needs.job4-csv-basket-mutations.result }}"}]'
+    secrets: inherit
+
